@@ -23,8 +23,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'push' && github.ref_type == 'branch' }}
 
 env:
-  # Pinning the vcpkg commit pins every port: Tesseract (5.5.2 at this
-  # commit), Leptonica, and all of their dependencies.
+  # Pinning the vcpkg commit pins every port: Tesseract (overlaid to 5.5.5 in
+  # ports/tesseract), Leptonica, and all of their dependencies.
   VCPKG_COMMIT: 9e593bb18ea69cc5095e012465dcd675a822ed0d # tag 2026.07.29
   TRIPLET: x64-windows-static-release
   # Standard tessdata (LSTM + legacy), the model the UB Mannheim installer
