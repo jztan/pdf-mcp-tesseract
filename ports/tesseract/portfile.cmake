@@ -1,14 +1,17 @@
-# pdf-mcp overlay of vcpkg's tesseract port (microsoft/vcpkg @ 9e593bb, tag
-# 2026.07.29). The only change: built with DISABLE_ARCHIVE and DISABLE_CURL,
-# and without the curl and libarchive dependencies (libarchive also pulled in
-# OpenSSL). pdf-mcp hands Tesseract image files, never URLs or archives, so
-# neither was reachable; dropping them shrinks the exe, its attack surface,
-# and the licence list. The upstream patches below are unchanged.
+# pdf-mcp overlay of vcpkg's tesseract port, taken from microsoft/vcpkg @
+# 9e593bb (tag 2026.07.29) and moved to Tesseract 5.5.5 for its security
+# fixes, with fix_static_link_icu.patch and the HOMEBREW_PREFIX unset taken
+# from vcpkg's 5.5.4 port (c9bd574), since 5.5.3 dropped SW_BUILD. The only
+# pdf-mcp change: built with DISABLE_ARCHIVE and DISABLE_CURL, and without
+# the curl and libarchive dependencies (libarchive also pulled in OpenSSL).
+# pdf-mcp hands Tesseract image files, never URLs or archives, so neither
+# was reachable; dropping them shrinks the exe, its attack surface, and the
+# licence list. The other upstream patches below are unchanged.
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO tesseract-ocr/tesseract
     REF "${VERSION}"
-    SHA512 e9103c68ba186821aedd38de4d9949cd6732da93a2d0764de18aaaac70eb9c305384a6eb1fe656a8a269bee833178a583a91dd72027ae26d27c8329ed722f4a9
+    SHA512 550ec98393e213b49e530e5f3c5f0153c85eeb2bc885d1453320e13aecd37eec2b9260bb411bc78b76592c9ca8c39c35f765bebe04336bc5d1e3eb4b3fc258bb
     PATCHES
         fix_static_link_icu.patch
         fix-link-include-path.patch
@@ -19,6 +22,9 @@ vcpkg_check_features(OUT_FEATURE_OPTIONS FEATURE_OPTIONS
     FEATURES
         training-tools  BUILD_TRAINING_TOOLS
 )
+
+# Prevent upstream from replacing vcpkg's pkg-config paths with Homebrew paths.
+unset(ENV{HOMEBREW_PREFIX})
 
 vcpkg_find_acquire_program(PKGCONFIG)
 
@@ -32,7 +38,6 @@ vcpkg_cmake_configure(
         -DCMAKE_REQUIRE_FIND_PACKAGE_Leptonica=ON
         -DCMAKE_DISABLE_FIND_PACKAGE_OpenCL=ON
         -DLeptonica_DIR=YES
-        -DSW_BUILD=OFF
         -DLEPT_TIFF_RESULT=ON
         "-DPKG_CONFIG_EXECUTABLE=${PKGCONFIG}"
     MAYBE_UNUSED_VARIABLES

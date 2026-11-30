@@ -60,7 +60,7 @@ jobs:
         run: |
           tag="$GITHUB_REF_NAME"
           {
-            echo "Static Tesseract OCR built from unmodified upstream source (Tesseract 5.5.2, Leptonica 1.87.0) at vcpkg 2026.07.29, without curl, libarchive or OpenSSL, with English language data (tessdata 4.1.0)."
+            echo "Static Tesseract OCR built from unmodified upstream source (Tesseract 5.5.5, Leptonica 1.87.0) at vcpkg 2026.07.29, without curl, libarchive or OpenSSL, with English language data (tessdata 4.1.0)."
             echo ""
             echo "Used by [pdf-mcp](https://github.com/jztan/pdf-mcp) for zero-install OCR: it downloads the zip for your platform, checks its SHA-256 against a value pinned in pdf-mcp, and never replaces a Tesseract you installed yourself."
             echo ""
