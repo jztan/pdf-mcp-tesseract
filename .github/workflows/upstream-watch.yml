@@ -1,0 +1,38 @@
+name: upstream-watch
+
+# Weekly: fail when the published build is behind on security fixes, in
+# Tesseract (GitHub advisories) or in any library linked into it (NVD CVEs
+# for the exact version in PORTS.txt). Nothing else watches this C code:
+# pdf-mcp's pip-audit reads only Python packages and Dependabot has no
+# vcpkg support. A failed scheduled run emails the repository owner.
+on:
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+    inputs:
+      release:
+        description: release tag to check (default latest)
+        required: false
+  push:
+    branches-ignore: [master]
+    paths:
+      - scripts/upstream_watch.py
+      - scripts/test_upstream_watch.py
+      - .github/workflows/upstream-watch.yml
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Unit tests
+        run: python3 -m unittest scripts/test_upstream_watch.py
+      - name: Check the published build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
+        run: python3 scripts/upstream_watch.py ${RELEASE:+--release "$RELEASE"}

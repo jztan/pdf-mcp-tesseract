@@ -56,6 +56,13 @@ inside each release.
    signatures, scans the unpacked package and the zip; any detection fails
    the build.
 
+`upstream-watch.yml` runs every Monday against the latest release. It fails
+when Tesseract has a security advisory fixed in a newer version than the one
+shipped, or when NVD lists a CVE for the exact version of any library in the
+zip's `PORTS.txt`; a newer Tesseract with no advisory is only noted. A linked
+library with no reviewed NVD name in `scripts/upstream_watch.py` fails the
+run too, so a new dependency cannot go unwatched.
+
 ## Licences
 
 The build scripts in this repo are MIT. The packaged binary is Tesseract
