@@ -76,8 +76,15 @@ class TesseractFindings(unittest.TestCase):
 
 
 class Run(unittest.TestCase):
-    def _run(self, ports, advisories=(), cves=None, latest="5.5.2"):
+    def _run(
+        self, ports, advisories=(), cves=None, latest="5.5.2", canary=(uw.CANARY_HIT,)
+    ):
         cves = cves or {}
+
+        def nvd(cpe, version):
+            if (cpe, version) == uw.CANARY:
+                return list(canary)
+            return cves.get(cpe, [])
 
         def github(path):
             if path.endswith("releases/latest"):
@@ -88,7 +95,7 @@ class Run(unittest.TestCase):
             None,
             fetch_ports=lambda tag: ("rel-1", ports),
             fetch_github=github,
-            fetch_nvd=lambda cpe, v: cves.get(cpe, []),
+            fetch_nvd=nvd,
             pause=0,
         )
 
@@ -113,6 +120,22 @@ class Run(unittest.TestCase):
         code, _ = self._run({"tesseract": "5.5.2"}, [adv("A", "<= 5.5.4", "5.5.5")])
         self.assertEqual(code, 1)
 
+    def test_nvd_returning_too_little_is_a_setup_error_not_clean(self):
+        code, report = self._run({"tesseract": "5.5.5", "zlib": "1.3.2"}, canary=())
+        self.assertEqual(code, 2)
+        self.assertIn(uw.CANARY_HIT, report)
+
+    def test_nvd_ignoring_the_version_is_a_setup_error_not_a_finding(self):
+        # December 2026: every zlib version returned the 1.1.4-era CVEs.
+        stale = [uw.CANARY_HIT, uw.CANARY_MISS]
+        code, report = self._run(
+            {"tesseract": "5.5.5", "zlib": "1.3.2"},
+            cves={"zlib:zlib": [uw.CANARY_MISS]},
+            canary=stale,
+        )
+        self.assertEqual(code, 2)
+        self.assertIn("not filtering by version", report)
+
     def test_unreviewed_port_is_a_setup_error_not_clean(self):
         code, report = self._run({"tesseract": "5.5.5", "libnew": "1.0"})
         self.assertEqual(code, 2)
@@ -124,6 +147,20 @@ class Run(unittest.TestCase):
 
         code, _ = uw.run(None, fetch_ports=boom)
         self.assertEqual(code, 2)
+
+
+class NvdQuery(unittest.TestCase):
+    def test_asks_for_the_full_cpe_name(self):
+        seen = []
+        real = uw.http_json
+        uw.http_json = lambda url, headers=None: seen.append(url) or {}
+        try:
+            self.assertEqual(uw.nvd_cves("zlib:zlib", "1.3.2"), [])
+        finally:
+            uw.http_json = real
+        self.assertTrue(
+            seen[0].endswith("?cpeName=cpe:2.3:a:zlib:zlib:1.3.2:*:*:*:*:*:*:*")
+        )
 
 
 if __name__ == "__main__":
