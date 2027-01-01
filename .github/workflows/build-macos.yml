@@ -1,6 +1,7 @@
 # macOS builds of the same pinned, unmodified Tesseract as build-windows.yml,
 # with the same gates: self-contained binary, pdf-mcp's OCR tests, and word
-# parity with a reference build (Homebrew's) on the same traineddata.
+# parity with a reference build (Homebrew's on Apple Silicon, conda-forge's
+# on Intel) on the same traineddata.
 name: build-macos
 
 on:
@@ -236,8 +237,10 @@ jobs:
         include:
           - runner: macos-latest
             asset: macos-arm64
+            reference: brew
           - runner: macos-15-intel
             asset: macos-x64
+            reference: conda-forge
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
@@ -258,7 +261,23 @@ jobs:
           unzip -q "artifact/pdf-mcp-tesseract-${{ matrix.asset }}.zip" -d "$RUNNER_TEMP/ours"
           chmod +x "$RUNNER_TEMP/ours/tesseract"
       - name: Install Homebrew's Tesseract as the reference
-        run: brew install tesseract
+        if: matrix.reference == 'brew'
+        run: |
+          brew install tesseract
+          echo "REF_TESSERACT=$(brew --prefix)/bin/tesseract" >> "$GITHUB_ENV"
+      # Homebrew stopped building Intel bottles, so `brew install tesseract`
+      # there compiles 30 formulae and outlasts this job's timeout.
+      - name: Install conda-forge's Tesseract as the reference
+        if: matrix.reference == 'conda-forge'
+        id: conda
+        uses: mamba-org/setup-micromamba@f457c30a868e4760d3a6fcea5f25dc655b8edf39 # v3.2.1
+        with:
+          environment-name: ref
+          create-args: tesseract
+          init-shell: none
+      - name: Point at conda-forge's Tesseract
+        if: matrix.reference == 'conda-forge'
+        run: echo "REF_TESSERACT=${{ steps.conda.outputs.environment-path }}/bin/tesseract" >> "$GITHUB_ENV"
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
         with:
           version: "latest"
@@ -267,5 +286,5 @@ jobs:
           uv run scripts/parity.py
           --pdf pdf-mcp/pages/corpus/gao-cloud.pdf --pages 3,4,5
           --ours "$RUNNER_TEMP/ours/tesseract"
-          --ref "$(brew --prefix)/bin/tesseract"
+          --ref "${REF_TESSERACT:?}"
           --tessdata "$RUNNER_TEMP/ours/tessdata"

@@ -50,7 +50,8 @@ inside each release.
 4. **pdf-mcp OCR tests:** pdf-mcp's OCR tests run with this binary on `PATH`
    and fail if any of them skips instead of running.
 5. **Parity:** the same pages OCRed by this binary and by a reference build
-   (UB Mannheim on Windows, Homebrew on macOS), on the same traineddata:
+   (UB Mannheim on Windows, Homebrew on Apple Silicon, conda-forge on Intel
+   Macs), on the same traineddata:
    word-set Jaccard and wall-clock ratio.
 6. **Defender (Windows):** Microsoft Defender, with freshly updated
    signatures, scans the unpacked package and the zip; any detection fails
