@@ -72,7 +72,7 @@ jobs:
               echo "| $plat | \`$f\` | $(( $(stat -c%s "$z") / 1048576 )) MB | \`$(cut -c1-64 "$z.sha256")\` |"
             done
             echo ""
-            echo "Every zip passed, in this run: a self-contained check (system libraries only), pdf-mcp's OCR tests with no Tesseract-related skips, and word parity with a reference build (UB Mannheim on Windows, Homebrew on macOS). The Windows package was also scanned by Microsoft Defender. Each zip carries THIRD-PARTY-NOTICES.md and the licence texts."
+            echo "Every zip passed, in this run: a self-contained check (system libraries only), pdf-mcp's OCR tests with no Tesseract-related skips, and word parity with a reference build (UB Mannheim on Windows, Homebrew on Apple Silicon, conda-forge on Intel Macs). The Windows package was also scanned by Microsoft Defender. Each zip carries THIRD-PARTY-NOTICES.md and the licence texts."
             echo ""
             echo "Verify a download came from this repository's CI:"
             echo ""
