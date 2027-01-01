@@ -11,8 +11,9 @@ the latest published release, or TAG, and fails (exit 1) when either:
 - NVD lists a CVE for the exact version of any other linked library.
 
 A newer Tesseract release without an advisory is reported, not failed.
-Exit 2 means the check itself could not run (network, API, or a linked
-port with no reviewed NVD name below), never that the build is clean.
+Exit 2 means the check itself could not run (network, API, a linked port
+with no reviewed NVD name below, or NVD no longer filtering by version),
+never that the build is clean.
 
 pdf-mcp's pip-audit sees only Python packages, and Dependabot has no
 vcpkg support, so before this nothing watched the C code in the zips:
@@ -61,8 +62,22 @@ CPE = {
     "zlib": "zlib:zlib",
 }
 
-NVD = "https://services.nvd.nist.gov/rest/json/cves/2.0?virtualMatchString="
+# cpeName, not virtualMatchString: in December 2026 NVD began ignoring the
+# version in virtualMatchString, so every version of a product, real or
+# not, returned the same handful of old CVEs and the watch failed for three
+# weeks on CVEs that do not apply. cpeName evaluates each CVE's version
+# ranges (an unreleased in-range version such as zlib 1.2.12.7 matches).
+NVD = "https://services.nvd.nist.gov/rest/json/cves/2.0?cpeName="
 NVD_PAUSE = 7.0  # NVD allows 5 unauthenticated requests per 30 s
+
+# Checked on every run, because the review above was done once by hand and
+# NVD changed under it. zlib 1.2.13 must return CANARY_HIT (affects
+# everything before 1.3.1) and must not return CANARY_MISS (recorded
+# against 1.1.4 only). A missing hit means NVD returns too little, so a
+# zero for ours proves nothing; a present miss means it ignores versions.
+CANARY = ("zlib:zlib", "1.2.13")
+CANARY_HIT = "CVE-2023-45853"
+CANARY_MISS = "CVE-2003-0107"
 
 
 class SetupError(Exception):
@@ -163,8 +178,23 @@ def shipped_ports(tag: str | None) -> tuple[str, dict[str, str]]:
 
 
 def nvd_cves(cpe: str, version: str) -> list[str]:
-    data = http_json(f"{NVD}cpe:2.3:a:{cpe}:{version}")
+    data = http_json(f"{NVD}cpe:2.3:a:{cpe}:{version}:*:*:*:*:*:*:*")
     return [v["cve"]["id"] for v in data.get("vulnerabilities", [])]
+
+
+def check_canary(fetch_nvd: Callable[[str, str], list[str]]) -> None:
+    cves = fetch_nvd(*CANARY)
+    name = ":".join(CANARY)
+    if CANARY_HIT not in cves:
+        raise SetupError(
+            f"NVD canary: {name} did not return {CANARY_HIT}, so a zero "
+            "for a shipped library would prove nothing"
+        )
+    if CANARY_MISS in cves:
+        raise SetupError(
+            f"NVD canary: {name} returned {CANARY_MISS}, which affects "
+            "1.1.4 only, so NVD is not filtering by version"
+        )
 
 
 def run(
@@ -196,11 +226,11 @@ def run(
         newest = latest["tag_name"].lstrip("v")
         if version_key(newest) > version_key(ours):
             lines.append(f"  - note: upstream release {newest} is out")
-        for i, (port, version) in enumerate(sorted(ports.items())):
-            if port == "tesseract":
-                continue
-            if i:
-                time.sleep(pause)
+        libraries = sorted((p, v) for p, v in ports.items() if p != "tesseract")
+        if libraries:
+            check_canary(fetch_nvd)
+        for port, version in libraries:
+            time.sleep(pause)
             cves = fetch_nvd(CPE[port], version)
             lines.append(f"- {port} {version}: {len(cves)} CVEs in NVD")
             lines += [f"  - {c}" for c in cves]
